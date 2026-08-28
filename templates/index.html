@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Code Personality Analyzer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&family=Courier+Prime:wght@400;700&family=Space+Grotesk:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gifshot/0.3.2/gifshot.min.js"></script>
+</head>
+<body>
+
+    <canvas id="particle-canvas"></canvas>
+    <div id="cursor-trail"></div>
+
+    <div class="main-container">
+        <div id="hero-section" class="hero">
+            <div class="hero-kicker"><span class="kicker-dot"></span>STATIC ANALYSIS &middot; ZERO JUDGEMENT<span class="kicker-caveat">(lies)</span></div>
+            <h1 class="glow-text" id="hero-title"><span class="hero-line">YOUR CODE ISN'T RANDOM.</span><span class="hero-line hero-line2">IT'S YOU.</span></h1>
+            <p class="subline">Whether you like it or not.</p>
+            <button id="start-btn" class="btn-gradient"><span>Analyze Your Code</span><span class="btn-arrow">→</span></button>
+            <div class="hero-ticker" aria-hidden="true">
+                <span>Chaos Coder</span><span>Architect</span><span>Speedster</span><span>Pythonic Wizard</span><span>Overthinker</span><span>Storyteller</span>
+            </div>
+            <div class="hero-stats">
+                <span><strong>14</strong> Archetypes</span><span class="hero-stats-sep">&middot;</span>
+                <span>AST-Powered</span><span class="hero-stats-sep">&middot;</span>
+                <span>Instant Read</span>
+            </div>
+        </div>
+
+        <div id="app-interface" class="app-hidden">
+            <header>
+                <div class="header-left"><h2>Neural Code Analyzer</h2></div>
+                <button id="reset-btn" class="btn-ghost">Reset System</button>
+            </header>
+
+            <div id="input-wrapper" class="terminal-wrapper">
+                <div class="terminal-header" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                    <div style="display: flex; gap: 15px; align-items: center;">
+                        <span class="dots">🔴 🟡 🟢</span>
+                        <span class="file-name" id="file-name-label">SOURCE_PAYLOAD.py</span>
+                    </div>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <select id="language-selector" class="challenge-dropdown">
+                            <option value="auto">Auto-Detect</option>
+                            {% for lang in languages %}
+                                <option value="{{ lang }}">{{ language_labels[lang] }}</option>
+                            {% endfor %}
+                        </select>
+                        <select id="challenge-selector" class="challenge-dropdown"></select>
+                    </div>
+                </div>
+                <textarea id="code-input" placeholder="Paste your source code here..." spellcheck="false"></textarea>
+                <div class="action-bar">
+                    <button id="analyze-btn" class="btn-gradient">Run Diagnostic</button>
+                    <button id="upload-btn" class="btn-upload" type="button"><span class="upload-icon">⇪</span>Upload File / .zip</button>
+                    <input type="file" id="file-upload-input" accept=".py,.js,.jsx,.mjs,.cjs,.ts,.tsx,.c,.h,.cpp,.cc,.cxx,.hpp,.hh,.hxx,.html,.htm,.css,.zip" hidden>
+                </div>
+                <div id="drop-overlay" class="drop-overlay"><div class="drop-overlay-inner"><span class="drop-icon">⇪</span>Drop a file or .zip to analyze</div></div>
+            </div>
+
+            <div id="scan-terminal" class="scan-hidden">
+                <p class="scan-label" id="scan-label-text">ANALYZING PAYLOAD...</p>
+                <div class="progress-track"><div id="scan-progress-bar" class="progress-fill fast-fill"></div></div>
+            </div>
+
+            <div id="results-view" class="results-hidden">
+                <h2 id="res-header" class="result-header fade-in-section">— ANALYSIS COMPLETE —</h2>
+                <p id="res-lang-badge" class="result-lang-badge fade-in-section"></p>
+                <div id="rare-alert" class="rare-alert fade-in-section"><span class="rare-icon">⚠</span><span>RARE PERSONALITY DETECTED</span></div>
+                
+                <div id="signature-glow" class="glow-frame fade-in-section">
+                    <div class="glass-card"><h2 id="sig-name"></h2><p id="sig-text" class="italic-text"></p></div>
+                </div>
+
+                <div id="primary-container" class="archetype-container fade-in-section">
+                    <div class="section-title">◈ PRIMARY DOMINANCE</div>
+                    <h1 id="primary-name"></h1>
+                    <div class="progress-track"><div id="primary-bar" class="progress-fill"></div></div>
+                </div>
+
+                <div id="secondary-container" class="archetype-container fade-in-section" style="display:none;">
+                    <h3 id="secondary-name"></h3>
+                    <div class="progress-track secondary-track"><div id="secondary-bar" class="progress-fill"></div></div>
+                </div>
+
+                <div id="radar-container" class="fade-in-section">
+                    <div class="section-title">◈ CODE DNA</div>
+                    <div class="radar-wrap">
+                        <div id="radar-chart" class="radar-chart"></div>
+                        <ul id="radar-legend" class="radar-legend"></ul>
+                    </div>
+                </div>
+
+                <div id="traits-container" class="fade-in-section">
+                    <div class="section-title">◈ BEHAVIORAL TRAITS</div><ul id="traits-list"></ul>
+                </div>
+
+                <div id="verdict-container" class="fade-in-section">
+                    <div class="section-title">◈ FINAL PROFILE</div><p id="verdict-text"></p>
+                </div>
+
+                <div id="copy-container" class="fade-in-section" style="display: flex; gap: 15px; margin-top: 40px;">
+                    <button id="share-open-btn" class="btn-gradient" style="flex: 2; justify-content: center;"><span>Launch Visual Engine</span></button>
+                    <button id="copy-btn" class="btn-outline" style="flex: 1; margin-top: 0;">Copy Text</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="share-modal" class="share-modal-overlay">
+        <div class="share-modal studio-modal">
+            <div class="share-modal-header">
+                <div>
+                    <h3 class="modal-title">VISUAL IDENTITY ENGINE</h3>
+                    <p class="modal-subtitle" id="auto-match-label">Auto-calibrated to your archetype.</p>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button id="undo-btn" class="modal-close-btn" style="width: auto; padding: 0 12px; font-size: 14px;" title="Undo">↶ Undo</button>
+                    <button id="random-btn" class="modal-close-btn" style="width: auto; padding: 0 12px; font-size: 14px;" title="Randomize">🎲 Randomize</button>
+                    <button id="modal-close-btn" class="modal-close-btn">✕</button>
+                </div>
+            </div>
+
+            <div class="studio-body">
+                <div class="studio-controls scroller">
+                    
+                    <div class="ctrl-group">
+                        <span class="ctrl-label" style="color: var(--cyan);">QUICK PRESETS</span>
+                        <div class="ctrl-row swatch-row" id="preset-row"></div>
+                    </div>
+                    
+                    <div class="ctrl-group">
+                        <span class="ctrl-label">DIMENSIONS</span>
+                        <div class="ctrl-row swatch-row" id="format-row"></div>
+                    </div>
+
+                    <div class="ctrl-group">
+                        <span class="ctrl-label">AESTHETIC STYLE</span>
+                        <div class="ctrl-row swatch-row" id="style-row"></div>
+                    </div>
+                    
+                    <div class="ctrl-group" style="display: flex; align-items: center; gap: 15px;">
+                        <span class="ctrl-label" style="margin-bottom:0;">ACCENT COLOR</span>
+                        <input type="color" id="custom-color-picker" value="#38bdf8" style="cursor:pointer; background:none; border:none; width:30px; height:30px;">
+                        <button id="reset-color-btn" class="ctrl-btn" style="font-size:10px; padding:4px 8px;">Auto</button>
+                    </div>
+
+                    <div class="ctrl-group">
+                        <span class="ctrl-label">LAYOUT MODE</span>
+                        <div class="ctrl-row" id="layout-row">
+                            <button class="ctrl-btn" data-layout="compact">Compact</button>
+                            <button class="ctrl-btn active" data-layout="balanced">Balanced</button>
+                            <button class="ctrl-btn" data-layout="expanded">Expanded</button>
+                        </div>
+                    </div>
+
+                    <div class="ctrl-group">
+                        <span class="ctrl-label">TEXT ANIMATION</span>
+                        <div class="ctrl-row" id="anim-txt-row">
+                            <button class="ctrl-btn active" data-anim-txt="none">None</button>
+                            <button class="ctrl-btn" data-anim-txt="typewriter">Typewriter</button>
+                            <button class="ctrl-btn" data-anim-txt="glitch">Glitch</button>
+                            <button class="ctrl-btn" data-anim-txt="cascade">Cascade</button>
+                            <button class="ctrl-btn" data-anim-txt="shimmer">Shimmer</button>
+                            <button class="ctrl-btn" data-anim-txt="scramble">Scramble</button>
+                        </div>
+                    </div>
+
+                    <div class="ctrl-group">
+                        <span class="ctrl-label">BACKGROUND EFFECTS</span>
+                        <div class="ctrl-row" id="anim-bg-row">
+                            <button class="ctrl-btn active" data-anim-bg="none">None</button>
+                            <button class="ctrl-btn" data-anim-bg="rain">Code Rain</button>
+                            <button class="ctrl-btn" data-anim-bg="scanline">Scan Line</button>
+                            <button class="ctrl-btn" data-anim-bg="particles">Particles</button>
+                            <button class="ctrl-btn" data-anim-bg="pulse">Grid Pulse</button>
+                            <button class="ctrl-btn" data-anim-bg="noise">Noise Flicker</button>
+                            <button class="ctrl-btn" data-anim-bg="aurora">Aurora Wash</button>
+                            <button class="ctrl-btn" data-anim-bg="starfield">Starfield</button>
+                            <button class="ctrl-btn" data-anim-bg="glowsweep">Glow Sweep</button>
+                        </div>
+                    </div>
+
+                    <div class="ctrl-group">
+                        <span class="ctrl-label">CARD KINETICS</span>
+                        <div class="ctrl-row" id="anim-card-row">
+                            <button class="ctrl-btn active" data-anim-card="none">None</button>
+                            <button class="ctrl-btn" data-anim-card="glow">Glow Pulse</button>
+                            <button class="ctrl-btn" data-anim-card="tilt">Parallax Tilt</button>
+                            <button class="ctrl-btn" data-anim-card="float">Float</button>
+                            <button class="ctrl-btn" data-anim-card="breathe">Breathe</button>
+                            <button class="ctrl-btn" data-anim-card="shake">Shake Glitch</button>
+                        </div>
+                    </div>
+
+                    <div class="ctrl-group" style="margin-top: 15px;">
+                        <span class="ctrl-label">EFFECT INTENSITY</span>
+                        <input type="range" id="intensity-slider" min="10" max="100" value="50" class="cyber-slider">
+                    </div>
+
+                    <div class="ctrl-group">
+                        <span class="ctrl-label">CONTENT VISIBILITY</span>
+                        <div class="ctrl-row" id="toggle-row">
+                            <button class="ctrl-btn active" data-toggle="traits">Traits</button>
+                            <button class="ctrl-btn active" data-toggle="quote">Signature</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="studio-preview-section">
+                    <div class="preview-frame" id="preview-frame">
+                        <div id="share-card-container" class="share-card format-square style-neural layout-balanced">
+                            
+                            <div class="sc-layer-bg"></div>
+                            
+                            <div class="sc-layer-fx">
+                                <div id="fx-rain" class="fx-container"></div>
+                                <div id="fx-particles" class="fx-container"></div>
+                                <div id="fx-stars" class="fx-container"></div>
+                            </div>
+                            
+                            <div class="sc-layer-content">
+                                <div class="sc-header cascade-el">
+                                    <span class="sc-header-label">NEURAL ANALYSIS REPORT</span>
+                                    <span class="sc-header-version">SYS_V8</span>
+                                </div>
+                                <div class="sc-main">
+                                    <h1 id="sc-primary" class="sc-primary cascade-el"></h1>
+                                    <h2 id="sc-secondary" class="sc-secondary cascade-el"></h2>
+                                </div>
+                                <div class="sc-divider cascade-el"></div>
+                                <div id="sc-signature-block" class="sc-signature cascade-el">
+                                    <h3 id="sc-sig-name" class="sc-sig-name"></h3>
+                                    <p id="sc-sig-quote" class="sc-sig-quote"></p>
+                                </div>
+                                <div class="sc-divider toggle-divider cascade-el"></div>
+                                <div id="sc-traits" class="sc-traits cascade-el"></div>
+                                <div class="sc-footer cascade-el">
+                                    <span class="sc-footer-brand">NEURAL ANALYZER</span>
+                                </div>
+                            </div>
+                            
+                            <div class="sc-layer-overlay">
+                                <div id="fx-scanline" class="fx-scanline"></div>
+                                <div id="fx-noise" class="fx-noise"></div>
+                                <div id="fx-aurora-wash" class="fx-aurora-wash"></div>
+                                <div id="fx-glowsweep" class="fx-glowsweep"></div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <div class="studio-export-actions">
+                        <div style="display: flex; flex-direction: column; gap: 8px;">
+                            <select id="export-quality" class="challenge-dropdown" style="width: 100%;">
+                                <option value="1">Standard Quality (1x)</option>
+                                <option value="2" selected>High Quality (2x)</option>
+                                <option value="3">Ultra Print (3x)</option>
+                            </select>
+                            <div style="display: flex; gap: 10px;">
+                                <button id="dl-image-btn" class="btn-dl-primary">Export PNG</button>
+                                <button id="dl-gif-btn" class="btn-dl-secondary">Export GIF</button>
+                                <button id="dl-anim-btn" class="btn-dl-secondary">Export WEBM</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="export-container" style="position: absolute; top: -9999px; left: -9999px; pointer-events: none;"></div>
+    <script>window.CHALLENGES_DATA = {{ challenges | tojson }};</script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
